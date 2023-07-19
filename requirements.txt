@@ -1,0 +1,3 @@
+pytest>=8
+# Only needed for PgVectorStore against a real database:
+# psycopg[binary]>=3.1
