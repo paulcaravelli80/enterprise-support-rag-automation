@@ -28,3 +28,16 @@ class HashingEmbedder:
 
     def __init__(self, dim: int = 512) -> None:
         self.dim = dim
+
+    def __call__(self, text: str) -> Vector:
+        vec = [0.0] * self.dim
+        for token in tokenize(text):
+            vec[zlib.crc32(token.encode()) % self.dim] += 1.0
+        norm = math.sqrt(sum(x * x for x in vec))
+        return [x / norm for x in vec] if norm else vec
+
+
+def cosine(a: Vector, b: Vector) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    return dot / norm if norm else 0.0
