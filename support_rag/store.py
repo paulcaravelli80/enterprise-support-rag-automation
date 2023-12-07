@@ -48,3 +48,18 @@ CREATE TABLE IF NOT EXISTS doc_chunks (
 CREATE INDEX IF NOT EXISTS doc_chunks_embedding_idx
     ON doc_chunks USING hnsw (embedding vector_cosine_ops);
 """
+
+
+class PgVectorStore:
+    """PostgreSQL + pgvector. `conn` is a psycopg 3 connection.
+
+    <=> is cosine distance, so similarity is 1 - distance. Vectors are sent as
+    text literals and cast, which avoids a client-side type adapter.
+    """
+
+    DELETE = "DELETE FROM doc_chunks WHERE doc_id = %s"
+    INSERT = "INSERT INTO doc_chunks (doc_id, ordinal, content, embedding) VALUES (%s, %s, %s, %s::vector)"
+    SEARCH = (
+        "SELECT doc_id, ordinal, content, 1 - (embedding <=> %s::vector) AS score "
+        "FROM doc_chunks ORDER BY embedding <=> %s::vector LIMIT %s"
+    )
