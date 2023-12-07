@@ -63,3 +63,17 @@ class PgVectorStore:
         "SELECT doc_id, ordinal, content, 1 - (embedding <=> %s::vector) AS score "
         "FROM doc_chunks ORDER BY embedding <=> %s::vector LIMIT %s"
     )
+
+    def __init__(self, conn: Any) -> None:
+        self._conn = conn
+
+    @staticmethod
+    def literal(vector: Vector) -> str:
+        return "[" + ",".join(f"{x:.6f}" for x in vector) + "]"
+
+    def upsert(self, doc_id: str, chunks: list[Chunk], vectors: list[Vector]) -> None:
+        # One transaction: readers never see a document half replaced.
+        with self._conn.transaction():
+            self._conn.execute(self.DELETE, (doc_id,))
+            for chunk, vector in zip(chunks, vectors):
+                self._conn.execute(self.INSERT, (chunk.doc_id, chunk.ordinal, chunk.content, self.literal(vector)))
