@@ -77,3 +77,12 @@ class PgVectorStore:
             self._conn.execute(self.DELETE, (doc_id,))
             for chunk, vector in zip(chunks, vectors):
                 self._conn.execute(self.INSERT, (chunk.doc_id, chunk.ordinal, chunk.content, self.literal(vector)))
+
+    def delete(self, doc_id: str) -> None:
+        with self._conn.transaction():
+            self._conn.execute(self.DELETE, (doc_id,))
+
+    def search(self, query: Vector, k: int) -> list[Hit]:
+        q = self.literal(query)
+        rows = self._conn.execute(self.SEARCH, (q, q, k)).fetchall()
+        return [Hit(Chunk(doc_id, ordinal, content), float(score)) for doc_id, ordinal, content, score in rows]
