@@ -13,3 +13,17 @@ Reply with one word.
 
 Ticket: {ticket}
 Category:"""
+
+_KEYWORDS = {
+    "billing": ("invoice", "charged", "refund", "payment"),
+    "access": ("password", "vpn", "login", "certificate", "locked", "authenticator"),
+    "hardware": ("printer", "laptop", "monitor", "keyboard"),
+}
+
+
+def keyword_category(ticket: str) -> str:
+    text = ticket.lower()
+    for category, words in _KEYWORDS.items():
+        if any(w in text for w in words):
+            return category
+    return "other"
