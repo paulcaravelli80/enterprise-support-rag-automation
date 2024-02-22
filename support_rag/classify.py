@@ -27,3 +27,17 @@ def keyword_category(ticket: str) -> str:
         if any(w in text for w in words):
             return category
     return "other"
+
+
+def classify(ticket: str, llm: LLM) -> str:
+    """Model first, rules as the safety net. A model reply that is not one of
+    the known labels is never passed downstream."""
+    try:
+        label = llm(PROMPT.format(ticket=ticket)).strip().lower().strip(".")
+    except Exception:
+        return keyword_category(ticket)
+    # Billing keywords win over the model: a missed billing ticket is the
+    # expensive mistake, so the rule can only add escalations, never remove them.
+    if keyword_category(ticket) == "billing":
+        return "billing"
+    return label if label in CATEGORIES and label != "other" else keyword_category(ticket)
