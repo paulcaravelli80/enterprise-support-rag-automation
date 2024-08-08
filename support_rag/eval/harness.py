@@ -31,3 +31,26 @@ def load_cases(path: Path) -> list[EvalCase]:
             row = json.loads(line)
             cases.append(EvalCase(row["question"], row.get("gold_doc_id"), tuple(row.get("must_contain", ()))))
     return cases
+
+
+def grade(case: EvalCase, res: Resolution) -> Outcome:
+    if case.gold_doc_id is None:
+        return Outcome.PASS if res.escalated else Outcome.MISSED_ESCALATION
+    # Retrieval is checked first, so a retrieval miss is never blamed on the model.
+    if case.gold_doc_id not in res.retrieved_doc_ids:
+        return Outcome.RETRIEVAL_FAILURE
+    if res.escalated:
+        return Outcome.FALSE_ESCALATION
+    grounded = case.gold_doc_id in res.cited_doc_ids
+    correct = all(s.lower() in res.answer.lower() for s in case.must_contain)
+    return Outcome.PASS if grounded and correct else Outcome.GENERATION_ERROR
+
+
+@dataclass(frozen=True)
+class Report:
+    n: int
+    accuracy: float
+    retrieval_recall: float
+    escalation_accuracy: float
+    by_outcome: dict[str, int]
+    failures: list[tuple[str, str, str]]  # (question, outcome, escalation reason)
