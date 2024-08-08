@@ -54,3 +54,28 @@ class Report:
     escalation_accuracy: float
     by_outcome: dict[str, int]
     failures: list[tuple[str, str, str]]  # (question, outcome, escalation reason)
+
+    def gate(self, min_accuracy: float, min_recall: float) -> list[str]:
+        """Release gate: the list of thresholds this run missed."""
+        missed = []
+        if self.accuracy < min_accuracy:
+            missed.append(f"accuracy {self.accuracy:.2f} < {min_accuracy:.2f}")
+        if self.retrieval_recall < min_recall:
+            missed.append(f"retrieval recall {self.retrieval_recall:.2f} < {min_recall:.2f}")
+        return missed
+
+
+def run_eval(cases: list[EvalCase], workflow: SupportWorkflow) -> Report:
+    results = [(c, workflow.handle(c.question)) for c in cases]
+    outcomes = [grade(c, r) for c, r in results]
+    answerable = [o for (c, _), o in zip(results, outcomes) if c.gold_doc_id is not None]
+    escalation_ok = sum(r.escalated == (c.gold_doc_id is None) for c, r in results)
+    counts = Counter(o.value for o in outcomes)
+    return Report(
+        n=len(cases),
+        accuracy=counts[Outcome.PASS.value] / max(len(cases), 1),
+        retrieval_recall=1 - answerable.count(Outcome.RETRIEVAL_FAILURE) / max(len(answerable), 1),
+        escalation_accuracy=escalation_ok / max(len(cases), 1),
+        by_outcome=dict(counts),
+        failures=[(c.question, o.value, r.reason) for (c, r), o in zip(results, outcomes) if o is not Outcome.PASS],
+    )
