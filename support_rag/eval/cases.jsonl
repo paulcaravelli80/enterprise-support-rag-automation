@@ -1,0 +1,7 @@
+{"question": "My VPN certificate expired, what do I do?", "gold_doc_id": "kb-vpn", "must_contain": ["renew"]}
+{"question": "The printer shows offline since the laptop update", "gold_doc_id": "kb-printer", "must_contain": ["driver"]}
+{"question": "I forgot my password, how do I reset it?", "gold_doc_id": "kb-password", "must_contain": ["reset link"]}
+{"question": "I got a new phone and the authenticator app no longer works", "gold_doc_id": "kb-mfa", "must_contain": ["enroll"]}
+{"question": "How long is my account locked after failed attempts?", "gold_doc_id": "kb-password", "must_contain": ["one hour"]}
+{"question": "Why was my invoice charged twice this month?", "gold_doc_id": null}
+{"question": "Can I bring my dog to the office on Fridays?", "gold_doc_id": null}
