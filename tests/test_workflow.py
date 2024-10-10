@@ -42,3 +42,22 @@ def test_citation_of_a_source_that_was_not_retrieved_escalates(store, embed):
 def test_model_decline_escalates(store, embed):
     res = SupportWorkflow(store, embed, ScriptedLLM("ESCALATE")).handle(VPN)
     assert res.escalated and res.reason == "model_declined"
+
+
+def test_model_outage_becomes_an_escalation_not_an_exception(store, embed):
+    res = SupportWorkflow(store, embed, ScriptedLLM(TimeoutError("model timed out"))).handle(VPN)
+    assert res.escalated and res.reason == "llm_error:TimeoutError"
+
+
+def test_store_outage_becomes_an_escalation(embed):
+    class DownStore:
+        def search(self, query, k):
+            raise ConnectionError("db down")
+
+    res = SupportWorkflow(DownStore(), embed, ScriptedLLM("x")).handle(VPN)
+    assert res.escalated and res.reason == "retrieval_error:ConnectionError"
+
+
+def test_unknown_model_label_falls_back_to_rules():
+    assert classify("The printer is offline", lambda _: "Probably a hardware thing?") == "hardware"
+    assert classify("Something else entirely", lambda _: "banana") == "other"
