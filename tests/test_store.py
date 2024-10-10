@@ -39,3 +39,28 @@ class FakeConn:
                 return False
 
         return Tx()
+
+    def execute(self, sql, params=()):
+        self.statements.append((sql, params))
+        return FakeCursor(self.rows)
+
+
+def test_pgvector_upsert_replaces_inside_one_transaction():
+    conn = FakeConn()
+    PgVectorStore(conn).upsert("d", [Chunk("d", 0, "a"), Chunk("d", 1, "b")], [[1.0, 0.0], [0.0, 1.0]])
+    assert conn.transactions == 1
+    assert [sql.split()[0] for sql, _ in conn.statements] == ["DELETE", "INSERT", "INSERT"]
+    assert conn.statements[1][1] == ("d", 0, "a", "[1.000000,0.000000]")
+
+
+def test_pgvector_search_orders_by_distance_and_returns_similarity():
+    conn = FakeConn(rows=[("kb-vpn", 0, "renew the certificate", 0.91)])
+    hits = PgVectorStore(conn).search([0.5, 0.5], k=3)
+    sql, params = conn.statements[0]
+    assert "ORDER BY embedding <=> %s::vector LIMIT %s" in sql and "1 - (embedding <=> %s::vector)" in sql
+    assert params == ("[0.500000,0.500000]", "[0.500000,0.500000]", 3)
+    assert hits[0].chunk.doc_id == "kb-vpn" and hits[0].score == 0.91
+
+
+def test_schema_uses_the_embedding_dimension():
+    assert "vector(1536)" in schema_sql(1536) and "vector_cosine_ops" in schema_sql(1536)
