@@ -25,3 +25,21 @@ def test_ingest_is_incremental(tmp_path, embed):
     (tmp_path / "a.md").write_text("vpn certificate renewal steps")
     (tmp_path / "b.md").write_text("printer driver reinstall steps")
     store, manifest, calls = InMemoryStore(), {}, []
+
+    def counting_embed(text):
+        calls.append(text)
+        return embed(text)
+
+    first = ingest_folder(tmp_path, store, counting_embed, manifest)
+    assert (first.added, first.updated, first.unchanged, first.removed) == (2, 0, 0, 0)
+
+    calls.clear()
+    second = ingest_folder(tmp_path, store, counting_embed, manifest)
+    assert second.unchanged == 2 and calls == []  # nothing re-embedded
+
+    (tmp_path / "a.md").write_text("vpn certificate renewal moved to the new portal")
+    (tmp_path / "b.md").unlink()
+    third = ingest_folder(tmp_path, store, counting_embed, manifest)
+    assert (third.updated, third.removed) == (1, 1) and len(calls) == 1
+    hits = store.search(embed("printer driver"), k=5)
+    assert {h.chunk.doc_id for h in hits} == {"a"}  # the deleted article is gone from the index
