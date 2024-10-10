@@ -29,3 +29,24 @@ def test_gold_doc_present_but_wrong_answer_is_a_generation_error():
 def test_right_words_citing_the_wrong_source_is_a_generation_error():
     outcome = grade(CASE, res("Renew it [kb-mfa]", retrieved=["kb-vpn", "kb-mfa"], cited=["kb-mfa"]))
     assert outcome is Outcome.GENERATION_ERROR
+
+
+def test_escalation_outcomes():
+    uncovered = EvalCase("Can I bring my dog?", None)
+    assert grade(uncovered, res(escalated=True)) is Outcome.PASS
+    assert grade(uncovered, res("Sure [kb-vpn]", retrieved=["kb-vpn"], cited=["kb-vpn"])) is Outcome.MISSED_ESCALATION
+    assert grade(CASE, res(escalated=True, retrieved=["kb-vpn"])) is Outcome.FALSE_ESCALATION
+
+
+def test_report_separates_failure_types_and_gates_the_release(store, embed):
+    cases = [
+        CASE,
+        EvalCase("The printer shows offline", "kb-printer", ("driver",)),
+        EvalCase("Can I bring my dog to the office?", None),
+    ]
+    llm = ScriptedLLM("Renew the certificate [kb-vpn].")  # right for case 1, wrong source for case 2
+    report = run_eval(cases, SupportWorkflow(store, embed, llm, k=2))
+    assert report.by_outcome == {"pass": 2, "false_escalation": 1}
+    assert report.retrieval_recall == 1.0 and report.failures[0][2] == "ungrounded_citation"
+    assert report.gate(min_accuracy=0.9, min_recall=0.9) == ["accuracy 0.67 < 0.90"]
+    assert report.gate(min_accuracy=0.6, min_recall=0.9) == []
