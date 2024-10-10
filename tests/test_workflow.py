@@ -10,3 +10,20 @@ def test_grounded_answer_is_returned_with_its_citation(store, embed):
     res = SupportWorkflow(store, embed, llm, k=2).handle(VPN)
     assert not res.escalated and res.category == "access" and res.cited_doc_ids == ["kb-vpn"]
     assert "[kb-vpn] # VPN certificate expired" in llm.answer_prompts[0]  # the source reached the model
+
+
+def test_billing_goes_to_a_human_without_retrieval_or_generation(store, embed):
+    llm = ScriptedLLM("should never be used", label="billing")
+    res = SupportWorkflow(store, embed, llm).handle("Why was my invoice charged twice?")
+    assert res.escalated and res.reason == "policy:billing" and llm.answer_prompts == []
+
+
+def test_billing_keywords_override_a_wrong_model_label(store, embed):
+    res = SupportWorkflow(store, embed, ScriptedLLM("x", label="access")).handle("I need a refund for a double payment")
+    assert res.reason == "policy:billing"
+
+
+def test_weak_retrieval_escalates_before_the_model_is_asked(store, embed):
+    llm = ScriptedLLM("made up answer [kb-vpn]", label="other")
+    res = SupportWorkflow(store, embed, llm).handle("Can I bring my dog to the office?")
+    assert res.escalated and res.reason == "weak_retrieval" and llm.answer_prompts == []
