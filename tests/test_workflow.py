@@ -27,3 +27,18 @@ def test_weak_retrieval_escalates_before_the_model_is_asked(store, embed):
     llm = ScriptedLLM("made up answer [kb-vpn]", label="other")
     res = SupportWorkflow(store, embed, llm).handle("Can I bring my dog to the office?")
     assert res.escalated and res.reason == "weak_retrieval" and llm.answer_prompts == []
+
+
+def test_answer_without_citation_is_not_sent_to_the_customer(store, embed):
+    res = SupportWorkflow(store, embed, ScriptedLLM("Just restart it.")).handle(VPN)
+    assert res.escalated and res.reason == "no_citation"
+
+
+def test_citation_of_a_source_that_was_not_retrieved_escalates(store, embed):
+    res = SupportWorkflow(store, embed, ScriptedLLM("Renew it [kb-made-up]."), k=2).handle(VPN)
+    assert res.escalated and res.reason == "ungrounded_citation"
+
+
+def test_model_decline_escalates(store, embed):
+    res = SupportWorkflow(store, embed, ScriptedLLM("ESCALATE")).handle(VPN)
+    assert res.escalated and res.reason == "model_declined"
