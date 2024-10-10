@@ -14,3 +14,28 @@ def test_upsert_replaces_all_chunks_of_a_document(embed):
 def test_search_ranks_by_cosine_similarity(store, embed):
     hits = store.search(embed("printer offline driver"), k=2)
     assert hits[0].chunk.doc_id == "kb-printer" and hits[0].score > hits[1].score
+
+
+class FakeCursor:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def fetchall(self):
+        return self._rows
+
+
+class FakeConn:
+    def __init__(self, rows=()):
+        self.rows, self.statements, self.transactions = list(rows), [], 0
+
+    def transaction(self):
+        conn = self
+
+        class Tx:
+            def __enter__(self):
+                conn.transactions += 1
+
+            def __exit__(self, *exc):
+                return False
+
+        return Tx()
