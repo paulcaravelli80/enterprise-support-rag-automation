@@ -50,3 +50,15 @@ def test_report_separates_failure_types_and_gates_the_release(store, embed):
     assert report.retrieval_recall == 1.0 and report.failures[0][2] == "ungrounded_citation"
     assert report.gate(min_accuracy=0.9, min_recall=0.9) == ["accuracy 0.67 < 0.90"]
     assert report.gate(min_accuracy=0.6, min_recall=0.9) == []
+
+
+def test_bundled_cases_load():
+    cases = load_cases(ROOT / "support_rag" / "eval" / "cases.jsonl")
+    assert len(cases) == 7 and sum(c.gold_doc_id is None for c in cases) == 2
+
+
+def test_cli_exit_code_follows_the_gate(capsys):
+    args = ["--kb", str(ROOT / "kb"), "--cases", str(ROOT / "support_rag" / "eval" / "cases.jsonl")]
+    assert main(args) == 0
+    assert main(args + ["--min-accuracy", "0.99"]) == 1
+    assert "GATE: accuracy" in capsys.readouterr().out
