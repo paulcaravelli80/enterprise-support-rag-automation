@@ -35,3 +35,31 @@ support_rag/
 kb/               four sample knowledge base articles
 tests/            27 tests, no network
 ```
+
+## Design notes
+
+- The model is asked only when retrieval found something relevant. Weak
+  retrieval goes straight to a human.
+- An answer must cite a source that was actually retrieved. No citation, or a
+  citation the model made up, is escalated instead of sent.
+- Billing tickets always go to a human. A billing keyword overrides the model's
+  label, because a missed billing ticket is the costly mistake.
+- Grading checks retrieval first. If the right document never reached the
+  model, the case is a retrieval failure, however good the answer reads.
+- The evaluation command exits with code 1 when accuracy or recall falls below
+  a threshold, so it can gate a release in CI.
+
+## What the bundled evaluation shows
+
+With the offline baseline, 6 of 7 cases pass. The failing case asks about a
+"locked account" while the article says "accounts lock". The bag-of-words
+embedder does not match those word forms, so retrieval is weak and the ticket
+is escalated. That is the kind of finding the harness exists to surface, and a
+real embedding model is the fix.
+
+## Limits
+
+- `HashingEmbedder` and `ExtractiveBaseline` are offline stand-ins. A real
+  embedding model and a real LLM plug in behind the same two callables.
+- `PgVectorStore` is tested against a fake connection (SQL and parameters are
+  checked), not a running PostgreSQL.
